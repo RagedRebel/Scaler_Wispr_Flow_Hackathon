@@ -1,0 +1,31 @@
+.svara-voice-figure {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #e5dcf1;
+  border-radius: 1.25rem;
+}
+
+.svara-voice-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.svara-figure-label,
+.svara-figure-meter {
+  fill: #41324c;
+  font-family: "IBM Plex Mono", "Courier New", monospace;
+  font-weight: 700;
+}
+
+.svara-figure-label {
+  font-size: 12px;
+  letter-spacing: 1.3px;
+}
+
+.svara-figure-meter {
+  font-size: 10.5px;
+  letter-spacing: 0.75px;
+}
