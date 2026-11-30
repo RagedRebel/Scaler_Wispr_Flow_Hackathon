@@ -344,6 +344,26 @@ button.action:hover {
   border-bottom: 1px solid var(--line);
   margin-bottom: 26px;
   gap: 12px;
+  flex-wrap: wrap;
+}
+.service-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+.service-panel {
+  justify-items: start;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .service-spinner {
+    animation: service-spin 1s linear infinite;
+  }
+}
+@keyframes service-spin {
+  to { transform: rotate(360deg); }
 }
 .app-head .brand {
   font-size: 33px;
