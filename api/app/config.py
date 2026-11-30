@@ -4,6 +4,7 @@ from pathlib import Path
 from uuid import UUID
 
 from cryptography.fernet import Fernet
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,17 @@ class Settings(BaseSettings):
     mock_external_apis: bool = False
     feature_key: str = ""
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg3(cls, value: str) -> str:
+        # Hosts like Render provide postgres:// or postgresql:// URLs, which
+        # SQLAlchemy maps to psycopg2. Only psycopg (v3) is installed.
+        value = value.strip()
+        for prefix in ("postgres://", "postgresql://", "postgresql+psycopg2://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix):]
+        return value
 
     @property
     def speech_mock(self):
