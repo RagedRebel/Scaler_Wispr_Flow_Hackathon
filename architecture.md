@@ -200,7 +200,7 @@ All scoring runs deterministically inside `api/app/services/fusion_service.py` s
    - Forces **Red** regardless of numeric score if any of the following occur:
      - `blood in cough` in `red_flags`
      - `chest pain` in `red_flags`
-     - Longest continuous voiced segment in Step 2 $< 2\text{s}$ (measured directly on raw audio via energy/VAD segmentation, indicating severe breathlessness).
+     - Longest continuous voiced segment in Step 2 $< 2\text{s}$ with speech SNR of at least 12 dB. A shorter segment in noisy audio prompts a retake.
 
 ---
 

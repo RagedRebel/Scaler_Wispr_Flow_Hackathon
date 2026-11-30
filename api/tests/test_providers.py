@@ -8,6 +8,18 @@ from app.routers import speech
 from app.services import llm_service
 
 
+@pytest.mark.parametrize(("text", "expected"), [
+    ("I don't have any chest pain.", []),
+    ("No chest pain or blood in my cough.", []),
+    ("सीने में दर्द नहीं है और खाँसी में खून नहीं है।", []),
+    ("I had no chest pain yesterday, but today I have chest pain.", ["chest pain"]),
+    ("No chest pain but I coughed up blood.", ["blood in cough"]),
+])
+def test_flag_negation(text, expected):
+    assert llm_service.flags(text) == expected
+    assert llm_service.flags(text, ["chest pain"]) == expected
+
+
 def mock_http(monkeypatch, module, handler):
     client = httpx.AsyncClient
     monkeypatch.setattr(

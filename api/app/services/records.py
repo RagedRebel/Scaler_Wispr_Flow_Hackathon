@@ -3,7 +3,17 @@ from datetime import UTC, datetime, time, timedelta
 
 from app.config import NOTICE, cipher
 from app.models.entities import Baseline, Checkin
-from app.services.fusion_service import FEATURES, INDIA, baseline_stats, score, today
+from app.services.fusion_service import (
+    FEATURES,
+    INDIA,
+    MIN_SPEECH_SNR,
+    RED_RISK_THRESHOLD,
+    baseline_stats,
+    score,
+    short_speech,
+    today,
+)
+from cryptography.fernet import InvalidToken
 from sqlalchemy import func, select
 
 
@@ -79,7 +89,27 @@ def create_record(db, user, intake, features, healthy, **kwargs):
 
 
 def public(row, progress):
+    reasons = []
+    retake = False
+    if row.tier == "RED":
+        reasons.extend(row.structured_json["red_flags"])
+        if row.risk_score > RED_RISK_THRESHOLD:
+            reasons.append("high_risk_score")
+    if row.acoustic_features_json and (row.red_flag_triggered or row.acoustic_quality == "low"):
+        try:
+            short = short_speech(unseal(row.acoustic_features_json["sealed"]))
+        except InvalidToken:
+            # Older deployments may have lost the encryption key. The saved flag
+            # identifies a speech override only when there are no reported flags.
+            short = row.red_flag_triggered and not row.structured_json["red_flags"]
+        if short and row.snr_db is not None:
+            if row.snr_db < MIN_SPEECH_SNR:
+                retake = True
+            elif row.tier == "RED":
+                reasons.append("short_speech")
     return {
+        "red_reasons": reasons,
+        "retake_speech": retake,
         "checkin_id": str(row.id),
         "created_at": row.created_at,
         "structured_json": row.structured_json,

@@ -109,7 +109,7 @@ The platform bridges the everyday care gap between clinic visits in India by tur
 - **FR-16 (Mandatory Red-Flag Override):** Force **Red** regardless of numeric score if any of the following are detected:
   - `blood in cough` in `red_flags`
   - `chest pain` in `red_flags`
-  - Longest continuous voiced segment in Step 2 $< 2\text{ s}$
+  - Longest continuous voiced segment in Step 2 $< 2\text{ s}$ with speech SNR of at least 12 dB. Below 12 dB, short speech prompts a retake.
 
 ### 3.6 Guidance, History & Doctor-Ready Summary Card (`/app/guidance`, `/app`)
 - **FR-17 (Guidance Screen):** Display the Green/Amber/Red tier using color, icon, and text label together (never color alone), the localized `ui_summary`, the persistent non-diagnostic banner, and a 14-day chart plotting **daily risk score vs. date**.

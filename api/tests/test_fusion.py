@@ -62,13 +62,15 @@ def test_tier_boundaries(monkeypatch, risk, last, tier):
 
 
 @pytest.mark.parametrize(
-    ("flags", "duration"), [(["chest pain"], 4), (["blood in cough"], 3), ([], 1.999)]
+    ("flags", "duration", "snr", "tier"),
+    [(["chest pain"], 4, 3, "RED"), (["blood in cough"], 3, 3, "RED"),
+     ([], 1.999, 12, "RED"), ([], 1.999, 11.999, "GREEN"), ([], 2, 12, "GREEN")],
 )
-def test_override(flags, duration):
+def test_override(flags, duration, snr, tier):
     s = score(
         {"severity": 0, "duration_days": 0, "red_flags": flags},
-        {**F, "snr": 3, "longest_voiced": duration},
+        {**F, "snr": snr, "longest_voiced": duration},
         [],
         [],
     )
-    assert s["tier"] == "RED" and s["red_flag_triggered"]
+    assert s["tier"] == tier and s["red_flag_triggered"] == (tier == "RED")

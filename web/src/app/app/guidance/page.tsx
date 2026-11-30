@@ -44,7 +44,14 @@ export default function Guidance() {
         ? t.redAdvice
         : entry.tier === "AMBER"
           ? t.amberAdvice
-          : t.greenAdvice;
+          : entry.retake_speech ? t.unclearSpeech : t.greenAdvice;
+  const reasonText = {
+    "chest pain": t.chestPain,
+    "blood in cough": t.blood,
+    short_speech: t.shortSpeech,
+    high_risk_score: t.highRiskScore,
+  };
+  const reasons = (entry.red_reasons ?? []).map((reason) => reasonText[reason]);
   return (
     <div className="stack">
       <Notice />
@@ -53,6 +60,12 @@ export default function Guidance() {
       <section className="panel accent">
         <TierBadge tier={entry.tier} />
         <h2>{advice}</h2>
+        {entry.tier === "RED" && reasons.length > 0 && (
+          <div>
+            <strong>{t.whyRed}</strong>
+            <ul>{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+          </div>
+        )}
         <p>{entry.ui_summary}</p>
         {entry.acoustic_quality === "low" && (
           <p>
@@ -66,9 +79,15 @@ export default function Guidance() {
             {t.building} ({entry.baseline_progress}/3)
           </p>
         )}
+        {entry.retake_speech && (
+          <div>
+            {entry.tier !== "GREEN" && <p>{t.unclearSpeech}</p>}
+            <Link className="button outline" href="/app/checkin">{t.recordAgain}</Link>
+          </div>
+        )}
         <button
           className="action outline"
-          onClick={() => speak(entry.ui_summary + " " + advice, lang, true)}
+          onClick={() => speak([entry.ui_summary, advice, ...reasons].join(" "), lang, true)}
         >
           <Volume2 size={20} />
           {t.listen}

@@ -17,6 +17,26 @@ def multipart(fields):
     return {k: (None, str(v)) for k, v in fields.items()}
 
 
+@pytest.mark.parametrize(("snr", "text", "reasons", "retake"), [
+    (3, "सीने में दर्द नहीं है।", [], True),
+    (3, "chest pain", ["chest pain"], True),
+    (12, "no symptoms", ["short_speech"], False),
+    (12, "chest pain for 7 days 10/10", ["chest pain", "high_risk_score", "short_speech"], False),
+])
+def test_guidance_reasons(service, monkeypatch, snr, text, reasons, retake):
+    client, uid, _ = service
+    monkeypatch.setattr("app.services.acoustic_service.extract",
+                        lambda *_: {"snr": snr, "longest_voiced": 1})
+    fields = multipart({"user_id": uid, "transcript_clean": text})
+    fields["speech_pcm"] = ("speech.wav", b"sample", "audio/wav")
+    result = client.post("/api/checkins/analyze", files=fields).json()
+    history = client.get("/api/users/" + uid + "/history").json()
+    for entry in [result, history["doctor_card"]]:
+        assert entry["tier"] == ("RED" if reasons else "GREEN")
+        assert entry["red_reasons"] == reasons
+        assert entry["retake_speech"] == retake
+
+
 def test_no_raw_audio_or_transcript_writes(service, wav, monkeypatch):
     from app.services.acoustic_service import warmup
 

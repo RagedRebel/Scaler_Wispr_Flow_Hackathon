@@ -37,6 +37,8 @@ export type RecordEntry = {
   structured_json: Intake;
   ui_summary: string;
   tier: Tier;
+  red_reasons?: ("chest pain" | "blood in cough" | "short_speech" | "high_risk_score")[];
+  retake_speech?: boolean;
   acoustic_quality: string;
   snr_db: number | null;
   red_flag_triggered: boolean;

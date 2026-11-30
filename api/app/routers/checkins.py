@@ -81,7 +81,7 @@ async def analyze(request: Request, db: DB, owner: Owner):
                             [
                                 *(edits.red_flags or []),
                                 *llm_service.flags(text),
-                                *llm_service.flags(" ".join(edits.symptoms or [])),
+                                *llm_service.flags(". ".join(edits.symptoms or [])),
                             ]
                         )
                     ),
@@ -167,7 +167,7 @@ def patch(cid: UUID, edits: Edits, db: DB, owner: Owner):
     if data["duration_days"] is not None and edits.severity is not None:
         data["confidence"] = 1.0
     data["red_flags"] = list(
-        dict.fromkeys(data["red_flags"] + llm_service.flags(" ".join(data["symptoms"])))
+        dict.fromkeys(data["red_flags"] + llm_service.flags(". ".join(data["symptoms"])))
     )
     data["ui_summary"] = llm_service.summary(data, user.ui_language)
     row.structured_json, row.ui_summary = data, data["ui_summary"]

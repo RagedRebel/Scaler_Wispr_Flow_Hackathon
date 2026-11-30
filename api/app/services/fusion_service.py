@@ -3,6 +3,13 @@ from statistics import mean, pstdev
 
 INDIA = timezone(timedelta(hours=5, minutes=30))
 FEATURES = ("f0", "jitter", "shimmer", "hnr")
+MIN_SPEECH_SNR = 12
+RED_RISK_THRESHOLD = 0.65
+
+
+def short_speech(features):
+    duration = features.get("longest_voiced") if features else None
+    return duration is not None and duration < 2
 
 
 def today():
@@ -49,7 +56,7 @@ def score(intake, features, samples, previous):
     symptom = symptom_score(intake["severity"], intake["duration_days"])
     good = (
         features is not None
-        and features["snr"] >= 12
+        and features["snr"] >= MIN_SPEECH_SNR
         and all(features.get(k) is not None for k in FEATURES)
     )
     acoustic = acoustic_score(features) if good else None
@@ -59,10 +66,10 @@ def score(intake, features, samples, previous):
         drift = baseline_drift(features, baseline_stats(samples))
         risk = 0.5 * symptom + 0.3 * acoustic + 0.2 * drift
     flag = bool(set(intake["red_flags"]) & {"blood in cough", "chest pain"})
-    if features is not None and features.get("longest_voiced") is not None:
-        flag |= features["longest_voiced"] < 2
+    if short_speech(features) and features["snr"] >= MIN_SPEECH_SNR:
+        flag = True
     tier = "GREEN"
-    if flag or risk > 0.65:
+    if flag or risk > RED_RISK_THRESHOLD:
         tier = "RED"
     elif 0.35 <= risk <= 0.65 and any(0.35 <= p <= 0.65 for p in previous[-2:]):
         tier = "AMBER"
