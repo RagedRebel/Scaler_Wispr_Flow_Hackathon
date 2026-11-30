@@ -14,7 +14,7 @@ This Software Requirements Specification (SRS) defines the functional, non-funct
 
 ### 1.2 Product Scope
 The platform bridges the everyday care gap between clinic visits in India by turning a 30-second regional-language voice check-in on any standard Android or iOS smartphone into two synchronized streams:
-- **Stream A (Linguistic Symptom Intake):** Powered by the Wispr Flow Voice Interface API (Canto-2) and an LLM structuring layer to convert natural, code-mixed speech into a clean personal health timeline and localized summary.
+- **Stream A (Linguistic Symptom Intake):** Powered by Sarvam Saaras v4 and an LLM structuring layer to convert natural, code-mixed speech into a clean personal health timeline and localized summary.
 - **Stream B (Acoustic Biomarker Engine):** Deterministic audio signal processing (`librosa` and `praat-parselmouth`) extracting vocal stability and airway clarity features from untouched raw audio to track physiological drift against the user's personal healthy baseline.
 
 ### 1.3 Clinical Positioning & Boundaries
@@ -47,30 +47,30 @@ The platform bridges the everyday care gap between clinic visits in India by tur
 ## 3. Functional Requirements (FR)
 
 ### 3.1 Public Product Website (`/`)
-- **FR-01 (Landing Page):** Provide a responsive desktop and mobile website at `/` explaining the everyday care gap, the dual-stream architecture (Wispr Flow + Acoustic Engine), the non-diagnostic positioning, and India DPDP-aligned zero-audio-retention privacy.
+- **FR-01 (Landing Page):** Provide a responsive desktop and mobile website at `/` explaining the everyday care gap, the dual-stream architecture (Sarvam + Acoustic Engine), the non-diagnostic positioning, and India DPDP-aligned zero-audio-retention privacy.
 - **FR-02 (App & Demo Launch):** Include prominent CTAs to launch the mobile PWA (`/app`) and a one-click **"Try 14-Day Demo"** entry that loads the pre-seeded demo profile immediately.
 
 ### 3.2 Onboarding & User Preferences
 - **FR-03 (Language & Accessibility Setup):** During onboarding, allow users to select their preferred UI language and toggle optional Text-to-Speech (TTS) prompts (spoken in the selected UI language).
 - **FR-04 (Baseline Health Tagging):** Onboarding must ask *"Are you feeling well today?"* to identify healthy check-ins used to build the user's personal vocal baseline.
-- **FR-05 (Personal Dictionary):** Allow users to view and add regular medication names or local symptom terms to their custom Wispr Flow dictionary, pre-populated with: `Dolo-650`, `Asthalin`, `Deriphyllin`, `Azithral`, `khansi`, `balgam`, and `saans phoolna`.
+- **FR-05 (Personal Dictionary):** Allow users to view and add regular medication names or local symptom terms to their custom speech dictionary, pre-populated with: `Dolo-650`, `Asthalin`, `Deriphyllin`, `Azithral`, `khansi`, `balgam`, and `saans phoolna`.
 
 ### 3.3 Step-by-Step 30-Second Guided Check-In (`/app/checkin`)
-- **FR-06 (Audio Format):** Capture browser audio via the Web Audio API at $16\text{ kHz}$ mono, 16-bit PCM WAV. Fork raw audio into Stream A (Wispr Flow) and Stream B (in-memory buffer for acoustic analysis).
+- **FR-06 (Audio Format):** Capture browser audio via the Web Audio API at $16\text{ kHz}$ mono, 16-bit PCM WAV. Fork raw audio into Stream A (Sarvam) and Stream B (in-memory buffer for acoustic analysis).
 - **FR-07 (Step 1 — Ambient Noise Gate):** Sample 3 seconds of room audio prior to speech and compute ambient RMS in dBFS.
   - If $\text{RMS} \le -40\text{ dBFS}$: Display a Green indicator (*"Quiet enough—let's begin"*).
   - If $\text{RMS} > -40\text{ dBFS}$: Pause acoustic capture, display an Amber alert (*"Noise is high—move away from fans or traffic for 15s"*), and provide a **Retry** button.
 - **FR-08 (Step 2 — Multilingual Symptom Check-In):** Prompt the user (text + optional TTS) to speak naturally for 15–20 seconds about how they feel, symptom duration, and medications taken.
-  - Stream PCM audio to the **Wispr Flow WebSocket API** using a short-lived client token minted by the backend, with automatic fallback to the **Wispr Flow REST API**.
-  - Enable Canto-2 auto-edits, filler removal, quiet-speech capture, auto-language detection, and the custom Indian medical dictionary.
+  - Stream PCM audio to Sarvam through the backend WebSocket using an app speech ticket, with automatic WAV retry through the backend REST endpoint.
+  - Enable Sarvam language detection, and the custom Indian medical dictionary.
   - Never reset on mid-sentence language switches and never instruct breathless users to speak louder.
-  - Display the live cleaned Wispr Flow transcript alongside parsed symptom chips, and compute post-speech SNR against Step 1's ambient noise floor.
+  - Display the live cleaned Sarvam transcript alongside parsed symptom chips, and compute post-speech SNR against Step 1's ambient noise floor.
 - **FR-09 (Step 3 — Acoustic Biomarker Capture):** Prompt the user to hold a sustained vowel (`"ahhh"`) steadily for 5 seconds with a live waveform and countdown.
   - Validate that the voiced vowel segment is $\ge 3\text{ s}$ and free of microphone clipping ($\vert x \vert \ge 0.99$). If invalid, prompt one 5-second retake.
   - If respiratory symptoms were logged in Step 2, prompt for one short voluntary cough and verify an energy peak; if no peak is detected, offer one retry or a **"Skip cough"** button.
 
 ### 3.4 Structuring, Confirmation & Patching (`/app/confirm`)
-- **FR-10 (Stream A LLM Structuring):** Send the cleaned Wispr Flow transcript to the LLM to return strict English JSON:
+- **FR-10 (Stream A LLM Structuring):** Send the cleaned Sarvam transcript to the LLM to return strict English JSON:
   ```json
   {
     "symptoms": ["dry cough", "night breathlessness"],
@@ -114,15 +114,15 @@ The platform bridges the everyday care gap between clinic visits in India by tur
 ### 3.6 Guidance, History & Doctor-Ready Summary Card (`/app/guidance`, `/app`)
 - **FR-17 (Guidance Screen):** Display the Green/Amber/Red tier using color, icon, and text label together (never color alone), the localized `ui_summary`, the persistent non-diagnostic banner, and a 14-day chart plotting **daily risk score vs. date**.
 - **FR-18 (Doctor-Ready Summary Card):** Generate a structured summary card containing: date, symptoms, duration, medications, guidance tier, and the 14-day daily risk chart. Support one-tap sharing via a `wa.me` WhatsApp deep link and client-side PDF export.
-- **FR-19 (Seeded Demo Data & Mock Mode):** Provide a database seed script that populates 1 demo user with 14 days of history (3 healthy baseline check-ins followed by 11 days showing realistic vocal/symptom drift) so charts and Doctor Cards render immediately on load. Support a local mock toggle when `WISPR_API_KEY` or `LLM_API_KEY` is absent.
+- **FR-19 (Seeded Demo Data & Mock Mode):** Provide a database seed script that populates 1 demo user with 14 days of history (3 healthy baseline check-ins followed by 11 days showing realistic vocal/symptom drift) so charts and Doctor Cards render immediately on load. Use sample speech or local symptom extraction when the corresponding provider key is absent.
 
 ### 3.7 Failure Handling & Offline Recovery
 - **FR-20 (Microphone Denied):** On `NotAllowedError`, display a visual browser-settings permission guide and a manual text-input fallback.
 - **FR-21 (Silence Detection):** If no voiced speech is detected for $> 5\text{ s}$ in Step 2, prompt *"Didn't catch that—tap mic to retry."*
 - **FR-22 (Network & API Resilience):**
-  - Wispr WebSocket disconnect $\rightarrow$ automatic fallback to Wispr Flow REST API.
+  - Sarvam WebSocket disconnect $\rightarrow$ automatic fallback to Sarvam REST API.
   - Device offline $\rightarrow$ queue check-in payload in IndexedDB (`Dexie`) and sync automatically on reconnect.
-  - Invalid LLM JSON $\rightarrow$ perform 1 automatic schema-repair retry; if still invalid, render an editable form pre-filled with the cleaned Wispr transcript.
+  - Invalid LLM JSON $\rightarrow$ perform 1 automatic schema-repair retry; if still invalid, render an editable form pre-filled with the cleaned Sarvam transcript.
 
 ---
 
@@ -140,7 +140,7 @@ The platform bridges the everyday care gap between clinic visits in India by tur
 
 ### 4.3 Privacy, Security & Data Governance (India DPDP Act, 2023)
 - **NFR-07 (Zero Raw Audio Retention):** 100% of raw audio buffers must be purged from memory immediately after transcription and acoustic feature extraction. Zero raw audio files may be persisted to disk, cloud storage, or PostgreSQL.
-- **NFR-08 (Credential Isolation):** `WISPR_API_KEY` and `LLM_API_KEY` must remain server-side only; browsers may only receive short-lived client tokens.
+- **NFR-08 (Credential Isolation):** `SARVAM_API_KEY` and `LLM_API_KEY` must remain server-side only; browsers may only receive short-lived client tokens.
 - **NFR-09 (Consent & Erasure):** Users must provide explicit onboarding consent for voice processing and have access to a one-tap data deletion action (`DELETE /api/users/{id}/data`) that removes all check-ins and baseline records.
 
 ### 4.4 Reliability & Testability
@@ -156,7 +156,7 @@ The platform bridges the everyday care gap between clinic visits in India by tur
 - `checkins`: `id`, `user_id`, `created_at`, `is_healthy_onboarding`, `transcript_clean`, `ui_summary`, `structured_json`, `acoustic_features_json`, `snr_db`, `acoustic_quality`, `symptom_score`, `acoustic_score`, `drift_score`, `risk_score`, `tier`, `red_flag_triggered`
 
 ### 5.2 Core REST API Endpoints (FastAPI)
-- `POST /api/auth/wispr-token` — Issues a short-lived client token for Wispr Flow WebSocket/REST streaming along with the user's custom medical dictionary.
+- `POST /api/speech/session` — Issues a short-lived app speech ticket for the backend WebSocket and REST endpoints bound to the profile dictionary.
 - `POST /api/checkins/analyze` — Accepts cleaned transcript, ambient noise floor, and ephemeral raw PCM buffers; executes Stream A LLM structuring, Stream B acoustic analysis, and fusion scoring; purges raw audio; returns structured result.
 - `PATCH /api/checkins/{id}` — Patches edited fields (such as `onset_date`), recomputes `duration_days` and risk/tier, and returns the updated check-in.
 - `GET /api/users/{id}/history?days=14` — Returns 14-day risk timeline, baseline build progress (`n/3`), and Doctor-Ready Card data.
@@ -167,6 +167,6 @@ The platform bridges the everyday care gap between clinic visits in India by tur
 ## 6. Acceptance Criteria Summary
 1. Public website (`/`) and 4-screen mobile PWA (`/app/*`) run cleanly via `docker compose up` with zero console errors.
 2. Seeded 14-day demo user renders the daily risk chart, baseline status, and shareable Doctor-Ready Summary Card (`wa.me` + PDF) on first load.
-3. End-to-end 30-second voice flow executes noise gate (`-40 dBFS`), Wispr Flow streaming (with REST fallback), sustained vowel/cough validation, targeted `onset_date` patching, and non-diagnostic tier display.
+3. End-to-end 30-second voice flow executes noise gate (`-40 dBFS`), Sarvam streaming (with REST fallback), sustained vowel/cough validation, targeted `onset_date` patching, and non-diagnostic tier display.
 4. All failure modes (mic denied, silence $> 5\text{ s}$, low SNR $< 12\text{ dB}$, vowel $< 3\text{ s}$/clipping, missing cough peak, WS drop, offline IndexedDB queue, invalid LLM JSON) are implemented and verified.
 5. Automated backend tests confirm exact compliance with all scoring formulas, std floor, 2-of-3 Amber rule, red-flag overrides, and zero raw audio retention.

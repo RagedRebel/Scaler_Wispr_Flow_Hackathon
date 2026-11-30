@@ -91,12 +91,6 @@ export async function api<T>(
       cache: "no-store",
       signal: controller.signal,
     });
-    if (
-      response.status === 503 ||
-      response.status === 502 ||
-      response.status === 504
-    )
-      window.dispatchEvent(new Event("svara-disconnect"));
     if (!response.ok)
       throw new Error(
         (await response.json().catch(() => ({}))).detail || "Request failed",
@@ -104,7 +98,7 @@ export async function api<T>(
     return (await response.json()) as T;
   } catch (err) {
     if (
-      (err instanceof TypeError || controller.signal.aborted) &&
+      err instanceof TypeError &&
       !options.signal?.aborted
     )
       window.dispatchEvent(new Event("svara-disconnect"));

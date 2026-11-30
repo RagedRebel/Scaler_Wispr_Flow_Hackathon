@@ -4,8 +4,8 @@ from app.db.seed import populate
 from app.models.entities import User
 from app.models.schemas import Preferences, Registration
 from app.routers.auth import DB, Owner, profile
+from app.services.dictionary import DEFAULT_DICTIONARY
 from app.services.records import history, seal
-from app.services.wispr_service import DEFAULT_DICTIONARY
 from fastapi import APIRouter, Query
 
 router = APIRouter(prefix="/api/users")

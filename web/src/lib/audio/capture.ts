@@ -13,7 +13,9 @@ export class Voicing {
   observe(db: number, count: number) {
     const voiced = db > Math.max(-65, this.floor + 6);
     this.quietSamples = voiced ? 0 : this.quietSamples + count;
-    this.voicedSamples = voiced ? this.voicedSamples + count : 0;
+    // Bridge up to 160 ms of low signal, counting only audible vowel frames.
+    if (voiced) this.voicedSamples += count;
+    else if (this.quietSamples > 0.16 * RATE) this.voicedSamples = 0;
     this.longestSamples = Math.max(this.longestSamples, this.voicedSamples);
   }
   get silent() {

@@ -99,7 +99,7 @@ async def analyze(request: Request, db: DB, owner: Owner):
                         text,
                         user.ui_language,
                         user.custom_dictionary_json,
-                        force_invalid=settings.mock
+                        force_invalid=settings.llm_mock
                         and field("force_invalid") == "true",
                     )
                 ]

@@ -99,7 +99,7 @@ export default function Landing() {
               </div>
               <h3>What you say</h3>
               <p>
-                Wispr Flow captures your words, including mixed languages and
+                Sarvam captures your words, including mixed languages and
                 medicine names. Review your symptoms, dates and medications
                 before sharing.
               </p>

@@ -4,6 +4,7 @@ import { BASE } from "../api";
 export async function checkConnection(): Promise<{
   online: boolean;
   mock: boolean;
+  llm_mock: boolean;
 }> {
   if (!navigator.onLine) throw new Error("Offline");
   const controller = new AbortController();

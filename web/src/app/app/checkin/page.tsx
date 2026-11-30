@@ -19,18 +19,18 @@ import {
   usableVowel,
   coughPeak,
 } from "@/lib/audio/capture";
-import { api, type Repair, type RecordEntry } from "@/lib/api";
+import { BASE, api, type Repair, type RecordEntry } from "@/lib/api";
 import {
-  openWispr,
-  type WisprGrant,
-  type WisprSession,
-} from "@/lib/wispr/client";
+  openSpeech,
+  type SpeechGrant,
+  type SpeechSession,
+} from "@/lib/speech/client";
 
 type Stage = "noise" | "speech" | "vowel" | "cough" | "manual";
 const respiratory =
   /cough|breath|khansi|balgam|saans|खांसी|खाँसी|सांस|ಕೆಮ್ಮು|ಉಸಿರ|இருமல்|மூச்சு|దగ్గు|ఆయాసం|खोकला|धाप|কাশি|শ্বাস/i;
 export default function Checkin() {
-  const { profile, t, lang, healthy, setHealthy, setReview, probe, mock } =
+  const { profile, t, lang, healthy, setHealthy, setReview, probe, mock, llmMock } =
     useApp();
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("noise"),
@@ -115,7 +115,7 @@ export default function Checkin() {
     for (const [name, pcm] of Object.entries(memory.current))
       if (pcm) form.set(name + "_pcm", wave(pcm), name + ".wav");
     if (
-      mock &&
+      llmMock &&
       new URLSearchParams(location.search).get("failure") === "invalid-json"
     )
       form.set("force_invalid", "true");
@@ -168,16 +168,17 @@ export default function Checkin() {
           : stage === "cough"
             ? 2
             : 3;
-    let session: WisprSession | undefined;
+    let session: SpeechSession | undefined;
     try {
       if (stage === "speech") {
         setWords("");
-        const grant = await api<WisprGrant>(
-          "/api/auth/wispr-token",
+        const grant = await api<SpeechGrant>(
+          "/api/speech/session",
           profile.token,
           { method: "POST", signal: ctrl.signal },
         );
-        session = openWispr(
+        session = openSpeech(
+          BASE,
           grant,
           ctrl.signal,
           setWords,
@@ -225,7 +226,7 @@ export default function Checkin() {
         if (!usableVowel(voicing.longest, result.peak)) {
           result.pcm.fill(0);
           setRetakes((n) => n + 1);
-          setMsg(t.vowelError);
+          setMsg(result.peak >= 0.99 ? t.vowelClipped : t.vowelError);
         } else {
           memory.current.vowel = result.pcm;
           if (respiratory.test(words)) setStage("cough");

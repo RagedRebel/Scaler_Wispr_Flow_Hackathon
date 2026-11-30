@@ -33,11 +33,21 @@ test("ambient noise, silence, clipped and short vowels, and missing cough peaks"
   assert.equal(coughPeak(0.01, -65), false);
   assert.equal(coughPeak(0.2, -65), true);
 });
-const { openWispr } = await moduleFromSource("../src/lib/wispr/client.ts");
+const { openSpeech } = await moduleFromSource("../src/lib/speech/client.ts");
+
+test("brief microphone dips preserve audible vowel time but a pause splits it", () => {
+  for (const [gap, expected] of [[0.16, 3], [0.18, 1.5]]) {
+    const voicing = new Voicing(-60);
+    voicing.observe(-32, 1.5 * 16000);
+    voicing.observe(-75, gap * 16000);
+    voicing.observe(-32, 1.5 * 16000);
+    assert.equal(voicing.longest, expected);
+  }
+});
 const grant = {
   mock: false,
   token: "temporary-test-grant",
-  dictionary: ["khansi"],
+
 };
 
 test("offline input is rejected before any API upload", async (t) => {
@@ -172,7 +182,7 @@ test("a disconnect stops active tracks immediately and clears transferred frame 
   assert.equal(mic.closed, true);
 });
 
-test("provider disconnect retries complete WAV and dictionary over REST", async (t) => {
+test("provider disconnect retries complete WAV through authenticated app endpoint", async (t) => {
   let socket;
   class Socket {
     constructor() {
@@ -181,6 +191,8 @@ test("provider disconnect retries complete WAV and dictionary over REST", async 
     close() {}
     send() {}
   }
+  globalThis.location = new URL("http://localhost:3000");
+  t.after(() => { delete globalThis.location; });
   const previous = globalThis.WebSocket;
   globalThis.WebSocket = Socket;
   t.after(() => {
@@ -190,16 +202,14 @@ test("provider disconnect retries complete WAV and dictionary over REST", async 
     wav = wave(pcm),
     expected = Buffer.from(await wav.arrayBuffer()).toString("base64");
   t.mock.method(globalThis, "fetch", async (url, options) => {
-    assert.match(url, /client_api$/);
+    assert.match(url, /api\/speech\/transcribe$/);
     assert.equal(options.headers.Authorization, "Bearer " + grant.token);
-    const body = JSON.parse(options.body);
-    assert.equal(body.audio, expected);
-    assert.deepEqual(body.context.dictionary_context, grant.dictionary);
+    assert.equal(Buffer.from(await options.body.arrayBuffer()).toString("base64"), expected);
     return Response.json({ text: "I have a cough." });
   });
   let text = "";
-  const session = openWispr(
-    grant,
+  const session = openSpeech(
+    "http://localhost:8000", grant,
     new AbortController().signal,
     (v) => (text = v),
   );
@@ -213,7 +223,7 @@ test("an aborted transcription does not send a REST request", async (t) => {
   const fetch = t.mock.method(globalThis, "fetch", () =>
     assert.fail("unexpected request"),
   );
-  const session = openWispr(grant, ctrl.signal, () => {}, true);
+  const session = openSpeech("http://localhost:8000", grant, ctrl.signal, () => {}, true);
   ctrl.abort();
   await assert.rejects(session.finish(wave(new Int16Array(1600))), {
     name: "AbortError",

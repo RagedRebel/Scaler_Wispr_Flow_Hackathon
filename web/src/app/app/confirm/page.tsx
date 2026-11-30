@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mic, Check } from "lucide-react";
 import { speak, useApp } from "@/components/Companion";
-import { api, indianDay, type RecordEntry } from "@/lib/api";
+import { BASE, api, indianDay, type RecordEntry } from "@/lib/api";
 import { parseCommand } from "@/lib/audio/commands";
 import { capture, wave } from "@/lib/audio/capture";
 import {
-  openWispr,
-  type WisprGrant,
-  type WisprSession,
-} from "@/lib/wispr/client";
+  openSpeech,
+  type SpeechGrant,
+  type SpeechSession,
+} from "@/lib/speech/client";
 export default function Confirm() {
   const { t, profile, review, setReview, lang, probe, mock } = useApp(),
     router = useRouter();
@@ -127,15 +127,15 @@ export default function Confirm() {
     if (!profile || !(await probe()) || life.current?.signal.aborted) return;
     setBusy(true);
     setMsg("");
-    let session: WisprSession | undefined;
+    let session: SpeechSession | undefined;
     try {
       if ("speechSynthesis" in window) speechSynthesis.cancel();
-      const grant = await api<WisprGrant>(
-        "/api/auth/wispr-token",
+      const grant = await api<SpeechGrant>(
+        "/api/speech/session",
         profile.token,
         { method: "POST", signal: life.current!.signal },
       );
-      session = openWispr(grant, life.current!.signal, setCommand);
+      session = openSpeech(BASE, grant, life.current!.signal, setCommand);
       const a = await capture(4, life.current!.signal, (p) =>
         session!.append(p),
       );

@@ -10,7 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
     database_url: str = "postgresql+psycopg://svara@localhost:5432/svara"
-    wispr_api_key: str = ""
+    sarvam_api_key: str = ""
     llm_api_key: str = ""
     llm_model: str = "gpt-4o-mini"
     llm_base_url: str = "https://api.openai.com/v1"
@@ -19,8 +19,12 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     @property
-    def mock(self):
-        return self.mock_external_apis or not (self.wispr_api_key and self.llm_api_key)
+    def speech_mock(self):
+        return self.mock_external_apis or not self.sarvam_api_key
+
+    @property
+    def llm_mock(self):
+        return self.mock_external_apis or not self.llm_api_key
 
 
 settings = Settings()

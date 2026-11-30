@@ -28,3 +28,10 @@ def test_rejects_bad_vowel(wav, seconds, amplitude):
 def test_format(wav):
     with pytest.raises(ValueError):
         read_wave(wav(rate=8000), 7)
+
+
+@pytest.mark.parametrize(("gap_frames", "expected"), [(8, 3), (9, 1.5)])
+def test_vowel_dips(gap_frames, expected):
+    voice = np.full(24000, 0.1)
+    samples = np.concatenate((voice, np.zeros(gap_frames * 320), voice))
+    assert voiced_run(samples, -60, max_gap_frames=8) == pytest.approx(expected)

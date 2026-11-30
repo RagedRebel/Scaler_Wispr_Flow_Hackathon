@@ -4,10 +4,10 @@ from app.config import DEMO_ID
 from app.db.session import Session
 from app.models.entities import Checkin, User
 from app.models.schemas import Intake
+from app.services.dictionary import DEFAULT_DICTIONARY
 from app.services.fusion_service import INDIA, today
 from app.services.llm_service import summary
 from app.services.records import create_record, recalculate
-from app.services.wispr_service import DEFAULT_DICTIONARY
 from sqlalchemy import delete
 
 

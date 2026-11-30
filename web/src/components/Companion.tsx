@@ -27,6 +27,7 @@ type State = {
   review: Review | null;
   setReview: (r: Review | null) => void;
   mock: boolean;
+  llmMock: boolean;
   probe: () => Promise<boolean>;
 };
 const Context = createContext<State | null>(null);
@@ -51,7 +52,8 @@ export default function Companion({ children }: { children: React.ReactNode }) {
     [healthy, setHealthy] = useState(false),
     [review, setReview] = useState<Review | null>(null);
   const [online, setOnline] = useState<boolean | null>(null),
-    [mock, setMock] = useState(false);
+    [mock, setMock] = useState(false),
+    [llmMock, setLlmMock] = useState(false);
   const state = useRef(0),
     live = useRef(true),
     path = usePathname();
@@ -78,6 +80,7 @@ export default function Companion({ children }: { children: React.ReactNode }) {
       const health = await current;
       if (!live.current || state.current !== version) return false;
       setMock(health.mock);
+      setLlmMock(health.llm_mock);
       setOnline(true);
       return true;
     } catch {
@@ -154,6 +157,7 @@ export default function Companion({ children }: { children: React.ReactNode }) {
         review,
         setReview,
         mock,
+        llmMock,
         probe,
       }}
     >

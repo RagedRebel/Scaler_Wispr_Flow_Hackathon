@@ -132,7 +132,7 @@ def mock_intake(text, lang, dictionary):
 
 
 async def structure(text, lang, dictionary, *, force_invalid=False):
-    if settings.mock and not force_invalid:
+    if settings.llm_mock and not force_invalid:
         return mock_intake(text, lang, dictionary)
     schema = Intake.model_json_schema()
     instruction = (
@@ -142,7 +142,7 @@ async def structure(text, lang, dictionary, *, force_invalid=False):
         "Unknown severity uses 0 and confidence below .75. Use only the two defined red flags. "
         f"Return exactly this JSON schema: {json.dumps(schema)}"
     )
-    async with httpx.AsyncClient(timeout=3.0) as client:
+    async with httpx.AsyncClient(timeout=8.0) as client:
         messages = [
             {"role": "system", "content": instruction},
             {"role": "user", "content": text},
@@ -151,18 +151,22 @@ async def structure(text, lang, dictionary, *, force_invalid=False):
             if force_invalid:
                 raw = "{}"
             else:
-                response = await client.post(
-                    settings.llm_base_url.rstrip("/") + "/chat/completions",
-                    headers={"Authorization": "Bearer " + settings.llm_api_key},
-                    json={
-                        "model": settings.llm_model,
-                        "temperature": 0,
-                        "response_format": {"type": "json_object"},
-                        "messages": messages,
-                    },
-                )
-                response.raise_for_status()
-                raw = response.json()["choices"][0]["message"]["content"]
+                try:
+                    response = await client.post(
+                        settings.llm_base_url.rstrip("/") + "/chat/completions",
+                        headers={"Authorization": "Bearer " + settings.llm_api_key},
+                        json={
+                            "model": settings.llm_model,
+                            "temperature": 0,
+                            "response_format": {"type": "json_object"},
+                            "messages": messages,
+                        },
+                    )
+                    response.raise_for_status()
+                    raw = response.json()["choices"][0]["message"]["content"]
+                except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+                    # Preserve the transcript and acoustic features for the existing review form.
+                    return None
             try:
                 result = Intake.model_validate_json(raw)
                 if DIAGNOSIS.search(

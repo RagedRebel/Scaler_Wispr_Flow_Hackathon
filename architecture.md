@@ -10,8 +10,8 @@
 
 The system is organized as a monorepo with two deployable services and a single relational database:
 
-1. **Web Client (`/web` — Next.js App Router + Tailwind CSS + PWA):** Serves both the public landing website (`/`) and the installable, offline-capable mobile PWA (`/app/*`). Captures 16 kHz mono 16-bit PCM audio in-browser via the Web Audio API, runs the client-side ambient noise gate, streams conversational speech to Wispr Flow, and renders the 14-day vocal-drift chart and Doctor-Ready Summary Card.
-2. **Backend API (`/api` — FastAPI + Python 3.11+):** Mints short-lived Wispr Flow client tokens, runs LLM structured symptom extraction (Stream A), executes deterministic acoustic feature extraction via `librosa` and `praat-parselmouth` (Stream B), computes multimodal risk and personal baseline drift, and enforces zero raw-audio persistence.
+1. **Web Client (`/web` — Next.js App Router + Tailwind CSS + PWA):** Serves both the public landing website (`/`) and the installable, offline-capable mobile PWA (`/app/*`). Captures 16 kHz mono 16-bit PCM audio in-browser via the Web Audio API, runs the client-side ambient noise gate, streams conversational speech through FastAPI to Sarvam, and renders the 14-day vocal-drift chart and Doctor-Ready Summary Card.
+2. **Backend API (`/api` — FastAPI + Python 3.11+):** Relays live audio and REST retries to Sarvam, runs LLM structured symptom extraction (Stream A), executes deterministic acoustic feature extraction via `librosa` and `praat-parselmouth` (Stream B), computes multimodal risk and personal baseline drift, and enforces zero raw-audio persistence.
 3. **Database (PostgreSQL 16):** Stores user profiles, localized preferences, personal vocal baselines, and 14-day structured check-in histories (no raw audio blobs).
 
 ```text
@@ -26,16 +26,14 @@ The system is organized as a monorepo with two deployable services and a single 
 |   └── Offline Queue (Dexie / IndexedDB) + Charts (Recharts) + PDF/wa.me |
 +---------------------------+--------------------------+------------------+
                             |                          |
-      Short-lived JWT       | Stream A (Live Speech)   | Raw PCM Buffers +
-      (/api/auth/           | WSS (REST fallback)      | Cleaned Transcript
-       wispr-token)         v                          | (HTTPS POST)
+      App speech ticket     | Stream A (Live Speech)   | Raw PCM Buffers +
+      /api/speech/session   | WS with REST fallback    | Cleaned Transcript
+                            v                          | (HTTPS POST)
                  +---------------------+               |
-                 |  Wispr Flow API     |               |
-                 |  (Canto-2 Engine)   |               |
-                 |  - 100+ languages   |               |
-                 |  - Quiet speech     |               |
-                 |  - Auto-edits       |               |
-                 |  - Med dictionary   |               |
+                 | FastAPI speech API  |               |
+                 |   Sarvam Saaras v4  |               |
+                 |   Language detect   |               |
+                 |   Medical keyterms  |               |
                  +----------+----------+               |
                             | Cleaned Transcript       |
                             v                          v
@@ -94,7 +92,7 @@ voice-health-companion/
 │   │   │       └── guidance/page.tsx # Screen 4: Tier, Drift Chart & Doctor Card
 │   │   ├── lib/
 │   │   │   ├── audio/                # Web Audio API 16 kHz PCM capture & RMS meter
-│   │   │   ├── wispr/                # WebSocket client + REST fallback
+│   │   │   ├── speech/                # WebSocket client + REST fallback
 │   │   │   ├── offline/              # Dexie IndexedDB queue & reconnect sync
 │   │   │   └── export/               # jsPDF Doctor Card & wa.me link builder
 │   │   └── components/               # Accessible UI (48px targets, 18px base font)
@@ -105,11 +103,11 @@ voice-health-companion/
     │   ├── main.py                   # FastAPI entrypoint & CORS
     │   ├── config.py                 # Env vars & mock/stub toggles
     │   ├── routers/
-    │   │   ├── auth.py               # POST /api/auth/wispr-token
+    │   │   ├── auth.py               # Profile authentication
     │   │   ├── checkins.py           # POST /api/checkins/analyze, PATCH /api/checkins/{id}
     │   │   └── users.py              # GET /api/users/{id}/history, DELETE /api/users/{id}/data
     │   ├── services/
-    │   │   ├── wispr_service.py      # Client token minting & custom dictionary config
+    │   │   ├── dictionary.py         # Default medical keyterms
     │   │   ├── llm_service.py        # Strict JSON extraction, retry, & localized ui_summary
     │   │   ├── acoustic_service.py   # librosa + parselmouth extraction & SNR/voiced checks
     │   │   └── fusion_service.py     # Deterministic scoring, baseline z-scores, overrides
@@ -135,9 +133,9 @@ voice-health-companion/
    - The noise floor RMS is retained in client state to compute post-speech SNR after Step 2.
 
 2. **Step 2 — Natural Symptom Check-In (15–20s, Dual-Forked):**
-   - Browser requests a short-lived Wispr client token via `POST /api/auth/wispr-token`.
-   - Raw 16 kHz PCM chunks are simultaneously buffered in browser RAM (for Stream B) and streamed to the **Wispr Flow WebSocket API** (with automatic fallback to the **Wispr Flow REST API**).
-   - Wispr Flow (Canto-2) runs with auto-edits, filler removal, quiet-speech capture, auto-language detection, and the custom Indian medical dictionary (`Dolo-650`, `Asthalin`, `Deriphyllin`, `Azithral`, `khansi`, `balgam`, `saans phoolna`).
+   - Browser requests a short-lived app speech ticket via `POST /api/speech/session`.
+   - Raw 16 kHz PCM chunks are simultaneously buffered in browser RAM (for Stream B) and streamed to Sarvam through the backend WebSocket (with a WAV upload to the backend for REST recovery).
+   - Sarvam Saaras v4 transcribes in the detected language with the profile dictionary as recognition hints (`Dolo-650`, `Asthalin`, `Deriphyllin`, `Azithral`, `khansi`, `balgam`, `saans phoolna`).
    - Upon completion, post-speech SNR is computed against Step 1's ambient noise floor.
 
 3. **Step 3 — Acoustic Biomarker Capture (10s):**
@@ -145,7 +143,7 @@ voice-health-companion/
    - If respiratory symptoms are detected in the cleaned transcript, the app prompts for one short voluntary cough and checks for an energy peak (offering one retry or *"Skip cough"*).
 
 4. **Step 4 — Analysis, Review & Field Patching:**
-   - Client submits the cleaned Wispr transcript, ambient noise floor, and ephemeral raw PCM buffers (Step 2 speech + Step 3 vowel/cough) to `POST /api/checkins/analyze`.
+   - Client submits the cleaned Sarvam transcript, ambient noise floor, and ephemeral raw PCM buffers (Step 2 speech + Step 3 vowel/cough) to `POST /api/checkins/analyze`.
    - **Stream A (LLM Structuring):** Extracts strict English JSON:
      ```json
      {
@@ -211,14 +209,14 @@ All scoring runs deterministically inside `api/app/services/fusion_service.py` s
 | Failure Condition | Detection Trigger | System Behavior |
 | :--- | :--- | :--- |
 | **High Ambient Noise** | Step 1 RMS $> -40\text{ dBFS}$ | Pause acoustic capture; prompt user to move away from fans/traffic for 15s + Retry. |
-| **Low Speech SNR** | Post-Step 2 $\text{SNR} < 12\text{ dB}$ | Keep Wispr symptom intake; set `acoustic_quality = "low"`; score on symptom only. |
+| **Low Speech SNR** | Post-Step 2 $\text{SNR} < 12\text{ dB}$ | Keep Sarvam symptom intake; set `acoustic_quality = "low"`; score on symptom only. |
 | **Mic Permission Denied** | `NotAllowedError` from `getUserMedia` | Show visual browser-settings guide + manual text-input fallback. |
 | **User Silence** | No voiced audio for $> 5\text{s}$ | Prompt *"Didn't catch that—tap mic to retry."* |
 | **Short/Clipped Vowel** | Vowel $< 3\text{s}$ or peak amplitude $\ge 0.99$ | Prompt one 5-second retake. |
 | **No Cough Detected** | Missing cough energy peak in Step 3 | Offer one retry or *"Skip cough"* button. |
 | **Low LLM Confidence** | `confidence < 0.75` or `duration_days` is null | Highlight uncertain chip on Step 4 and ask one targeted voice/tap follow-up. |
-| **Invalid LLM JSON** | Pydantic validation failure | Run 1 automatic schema-repair retry; if still invalid, open editable form pre-filled with cleaned Wispr transcript. |
-| **Wispr WebSocket Drop** | WS close/error event | Seamless fallback to Wispr Flow REST API. |
+| **Invalid LLM JSON** | Pydantic validation failure | Run 1 automatic schema-repair retry; if still invalid, open editable form pre-filled with cleaned Sarvam transcript. |
+| **Speech WebSocket Drop** | WS close/error event | Seamless fallback to Sarvam REST API. |
 | **Device Offline** | `navigator.onLine === false` or network timeout | Store check-in payload in IndexedDB (`Dexie`); display queued badge; auto-sync on reconnect. |
 
 ---
@@ -278,7 +276,7 @@ CREATE INDEX idx_checkins_user_created ON checkins (user_id, created_at DESC);
 
 | Method & Endpoint | Purpose | Key Request / Response Fields |
 | :--- | :--- | :--- |
-| `POST /api/auth/wispr-token` | Mint short-lived client token for Wispr Flow WS/REST | **Res:** `{ token, expires_at, dictionary[] }` |
+| `POST /api/speech/session` | Issue an app ticket for `/api/speech/stream` and `/api/speech/transcribe` | **Res:** `{ token, mock }` |
 | `POST /api/checkins/analyze` | Run Stream A LLM + Stream B acoustics + fusion + purge audio | **Req:** `multipart/form-data` (`user_id`, `transcript_clean`, `noise_floor_dbfs`, `is_healthy_onboarding`, `speech_pcm`, `vowel_pcm`, optional `cough_pcm`) <br> **Res:** `{ checkin_id, structured_json, ui_summary, scores, tier, red_flag_triggered, baseline_progress }` |
 | `PATCH /api/checkins/{id}` | Apply Step 4 voice/tap edit without re-running intake | **Req:** `{ onset_date?, severity?, symptoms?, medications? }` <br> **Res:** Updated `structured_json`, recomputed `duration_days`, `risk_score`, `tier` |
 | `GET /api/users/{id}/history?days=14` | Fetch 14-day timeline & Doctor-Ready Card payload | **Res:** `{ baseline_status, checkins[], doctor_card }` |
@@ -289,7 +287,7 @@ CREATE INDEX idx_checkins_user_created ON checkins (user_id, created_at DESC);
 ## 8. Privacy, Security & Compliance (India DPDP Act, 2023)
 
 - **Zero Raw Audio Persistence:** Uploaded PCM/WAV payloads are read strictly into `io.BytesIO` memory buffers inside `POST /api/checkins/analyze`, processed synchronously by `librosa`/`parselmouth`, and explicitly cleared in a `finally` block before returning the HTTP response. No raw audio is ever written to disk, logs, object storage, or PostgreSQL.
-- **Secret Isolation:** `WISPR_API_KEY` and `LLM_API_KEY` live exclusively on the FastAPI server; the browser only receives short-lived scoped tokens.
+- **Secret Isolation:** `SARVAM_API_KEY` and `LLM_API_KEY` live exclusively on the FastAPI server; the browser only receives short-lived scoped tokens.
 - **User Control:** Explicit consent prompt during onboarding, transparent non-diagnostic framing on every guidance view and exported summary, and one-tap account/data erasure via `DELETE /api/users/{id}/data`.
 
 ---
@@ -298,7 +296,7 @@ CREATE INDEX idx_checkins_user_created ON checkins (user_id, created_at DESC);
 
 - **Local Development (`docker compose up`):**
   - `db`: PostgreSQL 16 with automatic Alembic migration + `seed.py` (creates 1 demo user with 14 days of history: 3 healthy baseline check-ins + 11 days showing realistic respiratory drift).
-  - `api`: FastAPI + Uvicorn on port `8000` (includes `MOCK_EXTERNAL_APIS=true` mode when `WISPR_API_KEY` or `LLM_API_KEY` are unset so the full app is demoable offline/locally).
+  - `api`: FastAPI + Uvicorn on port `8000` (missing provider keys enable their respective local fallbacks; `MOCK_EXTERNAL_APIS=true` enables both).
   - `web`: Next.js dev server on port `3000`.
 - **Hackathon Demo Deployment (HTTPS Required):**
   - Mobile browsers block `navigator.mediaDevices.getUserMedia()` on non-HTTPS origins.

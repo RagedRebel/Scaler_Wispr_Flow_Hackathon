@@ -37,16 +37,22 @@ def rms_db(samples):
     return 10 * math.log10(max(float(np.mean(np.square(samples))), 1e-12))
 
 
-def voiced_run(samples, noise_floor):
+def voiced_run(samples, noise_floor, *, max_gap_frames=0):
     frame = 320
     frames = samples[: len(samples) // frame * frame].reshape(-1, frame)
     if not len(frames):
         return 0.0
     powers = np.mean(frames * frames, axis=1)
     active = powers > 10 ** (max(-65, noise_floor + 6) / 10)
-    best = run = 0
+    best = run = gap = 0
     for voiced in active:
-        run = run + 1 if voiced else 0
+        if voiced:
+            run += 1
+            gap = 0
+        else:
+            gap += 1
+            if gap > max_gap_frames:
+                run = 0
         best = max(best, run)
     return best * frame / RATE
 
@@ -67,7 +73,7 @@ def extract(speech_buffer, vowel_buffer, cough_buffer, noise_floor):
         return output
     vowel = read_wave(vowel_buffer, 7)
     try:
-        if voiced_run(vowel, noise_floor) < 3 or np.max(np.abs(vowel)) >= 0.99:
+        if voiced_run(vowel, noise_floor, max_gap_frames=8) < 3 or np.max(np.abs(vowel)) >= 0.99:
             raise ValueError(
                 "Retake the five-second vowel or continue with symptoms only."
             )

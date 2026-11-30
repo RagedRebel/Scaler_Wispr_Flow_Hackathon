@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 from app.config import settings
-from app.routers import auth, checkins, users
+from app.routers import auth, checkins, speech, users
 from app.services.acoustic_service import warmup
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,7 +21,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
-for router in (auth.router, users.router, checkins.router):
+for router in (speech.router, users.router, checkins.router):
     app.include_router(router)
 
 
@@ -36,4 +36,4 @@ async def private_response(request, call_next):
 @app.get("/api/health")
 def health(db: auth.DB):
     db.execute(text("SELECT 1"))
-    return {"online": True, "mock": settings.mock}
+    return {"online": True, "mock": settings.speech_mock, "llm_mock": settings.llm_mock}
